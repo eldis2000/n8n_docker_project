@@ -1,0 +1,87 @@
+version: '3.8'
+
+volumes:
+  n8n_storage:
+  postgres_storage:
+  qdrant_storage:
+
+networks:
+  orchestrator:
+
+services:
+  # 🧠 Flask AI Agent
+  flask:
+    build:
+      context: ./flask
+      dockerfile: Dockerfile
+    container_name: flask-ai
+    networks:
+      - orchestrator
+    ports:
+      - "5001:5000"   # 호스트 5001 → Flask 5000
+    volumes:
+      - ./flask:/app
+    environment:
+      FLASK_ENV: development
+      OLLAMA_HOST: "http://host.docker.internal:11434"
+      QDRANT_URL: "http://qdrant:6333"
+      MEMORY_COLLECTION: chat_memory
+      HISTORY_COLLECTION: workflow_memory
+    command: ["flask", "run", "--host=0.0.0.0", "--port=5000"]
+    restart: unless-stopped
+
+  # ⚙️ n8n Orchestrator
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    networks:
+      - orchestrator
+    ports:
+      - "5678:5678"
+    environment:
+      # ✅ 기본값 자동 설정 (env가 없을 경우에도 동작)
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:-tschoi}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-ts1004}
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB:-n8n}
+      WEBHOOK_URL: "http://localhost:5678/"
+      FLASK_URL: "http://flask:5000"
+      QDRANT_URL: "http://qdrant:6333"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-changeme123}
+      N8N_SECURE_COOKIE: "false"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+    volumes:
+      - n8n_storage:/home/node/.n8n
+    depends_on:
+      - flask
+      - qdrant
+      - postgres
+    restart: unless-stopped
+
+  # 🗄️ PostgreSQL for n8n
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    networks:
+      - orchestrator
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tschoi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ts1004}
+      POSTGRES_DB: ${POSTGRES_DB:-n8n}
+    volumes:
+      - postgres_storage:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # 🔍 Qdrant Vector DB
+  qdrant:
+    image: qdrant/qdrant
+    container_name: qdrant
+    networks:
+      - orchestrator
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    restart: unless-stopped
