@@ -1,1 +1,39 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
 .env
+venv/
+.envrc
+
+# Flask
+instance/
+*.log
+
+# Docker
+*.pid
+docker-compose.override.yml
+
+# Certbot (SSL 인증서)
+certbot/
+
+# Nginx (서버 설정)
+nginx/
+
+# VSCode & IDEs
+.vscode/
+.idea/
+
+# Node (만약 프론트엔드 폴더가 있다면)
+node_modules/
+
+# 기타
+.env.local
+
+도커컴포즈실행하기.md
